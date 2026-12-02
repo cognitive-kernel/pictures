@@ -267,14 +267,42 @@ try {
                 $imageRegistrationMap[(string)$normalized['productcode']] = $normalized;
             }
         }
+        $turnOffImage = $approvalPdo->prepare('UPDATE dbo.ProductImageRegistration SET IsRegistered=0 WHERE ProductCode=:code AND IsRegistered=1');
+        $turnOffApproval = $approvalPdo->prepare('UPDATE dbo.ProductApproval SET IsApproved=0 WHERE ProductCode=:code AND IsApproved=1');
         foreach ($products as &$product) {
             $code = trim((string)($product['Number'] ?? ''));
             $item = $approvalMap[$code] ?? null;
-            $product['IsApproved'] = $item === null ? null : (int)$item['isapproved'];
-            $product['ApprovalModifiedAt'] = $item['modifiedat'] ?? null;
             $imageRegistration = $imageRegistrationMap[$code] ?? null;
-            $product['IsImageRegistered'] = $imageRegistration === null ? 0 : (int)$imageRegistration['isregistered'];
-            $product['ImageRegistrationModifiedAt'] = $imageRegistration['modifiedat'] ?? null;
+            $approvalTime = $item['modifiedat'] ?? null;
+            $imageTime = $imageRegistration['modifiedat'] ?? null;
+            $approvalStamp = $approvalTime ? strtotime((string)$approvalTime) : false;
+            $imageStamp = $imageTime ? strtotime((string)$imageTime) : false;
+            $approvalIsNewer = $approvalStamp !== false && ($imageStamp === false || $approvalStamp > $imageStamp);
+            $imageIsNewer = $imageStamp !== false && ($approvalStamp === false || $imageStamp > $approvalStamp);
+
+            $approvalValue = $item === null ? null : (int)$item['isapproved'];
+            $imageValue = $imageRegistration === null ? 0 : (int)$imageRegistration['isregistered'];
+
+            // The newer manual action wins. Persist the older switch as OFF without
+            // changing its timestamp, so the original event ordering remains intact.
+            if ($approvalIsNewer && $imageValue === 1) {
+                $turnOffImage->execute([':code' => $code]);
+                $imageValue = 0;
+            } elseif ($imageIsNewer && $imageValue === 1 && $approvalValue === 1) {
+                $turnOffApproval->execute([':code' => $code]);
+                $approvalValue = 0;
+            }
+
+            $product['IsApproved'] = $approvalValue;
+            $product['ApprovalModifiedAt'] = $approvalTime;
+            $product['IsImageRegistered'] = $imageValue;
+            $product['ImageRegistrationModifiedAt'] = $imageTime;
+            $product['ApprovalLabel'] = ($imageIsNewer && $imageRegistration !== null && (int)$imageRegistration['isregistered'] === 1)
+                ? 'تصویر اضافه شد'
+                : ($item === null ? 'ثبت‌نشده' : ((int)$item['isapproved'] === 1 ? 'تأییدشده' : 'ردشده'));
+            $product['ImageRegistrationLabel'] = ($approvalIsNewer && $item !== null)
+                ? ((int)$item['isapproved'] === 1 ? 'تأییدشده' : 'تأییدنشده')
+                : ($imageValue === 1 ? 'ثبت‌شده' : 'ثبت‌نشده');
         }
         unset($product);
     } catch (Throwable $approvalException) {
