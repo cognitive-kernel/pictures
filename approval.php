@@ -88,7 +88,7 @@ try {
         ],
         'image_registration' => [
             'value' => 0,
-            'label' => $approvalLabel,
+            'label' => $approvalValue === 1 ? 'تأییدشده' : 'تأییدنشده',
             'modified_at' => jalaliDateTime($imageRow['ModifiedAt'] ?? null),
         ],
     ]);
