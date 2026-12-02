@@ -34,12 +34,9 @@ try {
     $q->execute([':code'=>$code]);
     $imageRow = $q->fetch(PDO::FETCH_ASSOC);
     if ($imageRow && (int)$imageRow['IsRegistered'] === 1) {
-        $imageTime = strtotime((string)$imageRow['ModifiedAt']);
-        $approvalTime = strtotime((string)$modified);
-        if ($approvalTime !== false && ($imageTime === false || $approvalTime > $imageTime)) {
-            $off = $pdo->prepare('UPDATE dbo.ProductImageRegistration SET IsRegistered=0 WHERE ProductCode=:code');
-            $off->execute([':code'=>$code]);
-        }
+        // This approval action is the newest event; preserve the image timestamp.
+        $off = $pdo->prepare('UPDATE dbo.ProductImageRegistration SET IsRegistered=0 WHERE ProductCode=:code');
+        $off->execute([':code'=>$code]);
     }
     $pdo->commit();
     respond(200, ['success'=>true,'modified_at'=>jalaliDateTime($modified)]);
