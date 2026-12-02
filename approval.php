@@ -65,18 +65,20 @@ try {
          FROM dbo.ProductApproval WHERE ProductCode = :code'
     );
     $approvalQuery->execute([':code' => $code]);
-    $approvalRow = $approvalQuery->fetch(PDO::FETCH_ASSOC);
+    $approvalData = $approvalQuery->fetch(PDO::FETCH_ASSOC);
+    $approvalRow = is_array($approvalData) ? array_change_key_case($approvalData, CASE_LOWER) : false;
 
     $imageQuery = $pdo->prepare(
         'SELECT IsRegistered, CONVERT(varchar(19), ModifiedAt, 120) AS ModifiedAt
          FROM dbo.ProductImageRegistration WHERE ProductCode = :code'
     );
     $imageQuery->execute([':code' => $code]);
-    $imageRow = $imageQuery->fetch(PDO::FETCH_ASSOC);
+    $imageData = $imageQuery->fetch(PDO::FETCH_ASSOC);
+    $imageRow = is_array($imageData) ? array_change_key_case($imageData, CASE_LOWER) : false;
 
     $pdo->commit();
 
-    $approvalValue = (int)$approvalRow['IsApproved'];
+    $approvalValue = (int)$approvalRow['isapproved'];
     $approvalLabel = $approvalValue === 1 ? 'تأییدشده' : 'ردشده';
 
     respond(200, [
@@ -84,12 +86,12 @@ try {
         'approval' => [
             'value' => $approvalValue,
             'label' => $approvalLabel,
-            'modified_at' => jalaliDateTime($approvalRow['ModifiedAt'] ?? null),
+            'modified_at' => jalaliDateTime($approvalRow['modifiedat'] ?? null),
         ],
         'image_registration' => [
             'value' => 0,
             'label' => $approvalValue === 1 ? 'تأییدشده' : 'تأییدنشده',
-            'modified_at' => jalaliDateTime($imageRow['ModifiedAt'] ?? null),
+            'modified_at' => jalaliDateTime($imageRow['modifiedat'] ?? null),
         ],
     ]);
 } catch (Throwable $e) {
