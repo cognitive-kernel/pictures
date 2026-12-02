@@ -33,6 +33,10 @@ $imageFilter = (string)($_GET['image'] ?? 'all');
 if (!in_array($imageFilter, ['all', 'with', 'without'], true)) {
     $imageFilter = 'all';
 }
+$imageRegistrationFilter = (string)($_GET['image_registration'] ?? 'all');
+if (!in_array($imageRegistrationFilter, ['all', 'registered'], true)) {
+    $imageRegistrationFilter = 'all';
+}
 $approvalFilter = (string)($_GET['approval'] ?? 'all');
 if (!in_array($approvalFilter, ['all', 'unregistered', 'registered', 'approved', 'rejected', 'rejected_or_unregistered'], true)) {
     $approvalFilter = 'all';
@@ -103,6 +107,37 @@ try {
         }
     }
 
+    // Load registered image product codes into a local temp table before pagination.
+    // The Pics database may use a separate SQL Server connection from the product database.
+    if ($imageRegistrationFilter === 'registered') {
+        $registrationPdo = ApprovalDatabase::connection();
+        $registeredCodes = $registrationPdo->query(
+            'SELECT ProductCode FROM dbo.ProductImageRegistration WHERE IsRegistered = 1'
+        )->fetchAll(PDO::FETCH_COLUMN);
+
+        $pdo->exec("
+            CREATE TABLE #PicturesImageRegistration (
+                ProductCode NVARCHAR(100) COLLATE DATABASE_DEFAULT NOT NULL PRIMARY KEY
+            )
+        ");
+
+        $registrationValues = [];
+        foreach ($registeredCodes as $registeredCode) {
+            $code = trim((string)$registeredCode);
+            if ($code !== '') {
+                $registrationValues[mb_strtolower($code, 'UTF-8')] = $code;
+            }
+        }
+
+        foreach (array_chunk(array_values($registrationValues), 500) as $registrationChunk) {
+            $valueSql = implode(',', array_fill(0, count($registrationChunk), '(?)'));
+            $insertRegistration = $pdo->prepare(
+                "INSERT INTO #PicturesImageRegistration (ProductCode) VALUES {$valueSql}"
+            );
+            $insertRegistration->execute($registrationChunk);
+        }
+    }
+
     // Filter and paginate products first; fetch all hierarchical paths only for the current page.
     $where = ['p.state = 1'];
     $params = [];
@@ -128,6 +163,14 @@ try {
             WHERE pa.ProductRef = p.ProductID
               AND pa.FileContent IS NOT NULL
               AND DATALENGTH(pa.FileContent) > 0
+        )';
+    }
+
+    if ($imageRegistrationFilter === 'registered') {
+        $where[] = 'EXISTS (
+            SELECT 1
+            FROM #PicturesImageRegistration imageRegistration
+            WHERE imageRegistration.ProductCode = CONVERT(NVARCHAR(100), gp.Code)
         )';
     }
 
@@ -379,6 +422,13 @@ function sortLink(string $column, string $label, string $currentSort, string $cu
                     <option value="all" <?= $imageFilter === 'all' ? 'selected' : '' ?>>همه کالاها</option>
                     <option value="with" <?= $imageFilter === 'with' ? 'selected' : '' ?>>فقط کالاهای دارای تصویر</option>
                     <option value="without" <?= $imageFilter === 'without' ? 'selected' : '' ?>>فقط کالاهای بدون تصویر</option>
+                </select>
+            </div>
+            <div class="filter-status">
+                <label for="image_registration">ثبت تصویر</label>
+                <select id="image_registration" name="image_registration">
+                    <option value="all" <?= $imageRegistrationFilter === 'all' ? 'selected' : '' ?>>همه کالاها</option>
+                    <option value="registered" <?= $imageRegistrationFilter === 'registered' ? 'selected' : '' ?>>فقط تصاویر ثبت‌شده</option>
                 </select>
             </div>
             <div class="filter-status">
