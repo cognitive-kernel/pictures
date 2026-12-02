@@ -45,7 +45,7 @@
     'use strict';
 
     document.addEventListener('click', async (event) => {
-        const toggle = event.target.closest('.approval-switch');
+        const toggle = event.target.closest('.approval-control:not(.image-registration-control) .approval-switch');
         if (!toggle || toggle.disabled) return;
 
         const control = toggle.closest('.approval-control');
@@ -69,6 +69,10 @@
             const result = await response.json();
             if (!response.ok || !result.success) throw new Error(result.message || 'ذخیره وضعیت ناموفق بود.');
 
+            window.location.reload();
+            return;
+            window.location.reload();
+            return;
             control.dataset.original = nextValue;
             toggle.classList.toggle('is-approved', nextValue === '1');
             toggle.classList.toggle('is-pending', nextValue === '0');
