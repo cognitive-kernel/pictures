@@ -2,6 +2,7 @@
 declare(strict_types=1);
 use Pictures\ApprovalDatabase;
 require_once __DIR__ . '/app/ApprovalDatabase.php';
+require_once __DIR__ . '/app/helpers.php';
 header('Content-Type: application/json; charset=utf-8');
 if (session_status() !== PHP_SESSION_ACTIVE) session_start();
 function respond(int $status, array $data): never {
@@ -24,8 +25,11 @@ try {
         $q = $pdo->prepare('INSERT INTO dbo.ProductImageRegistration (ProductCode, IsRegistered, CreatedAt, ModifiedAt) VALUES (:code, :registered, SYSDATETIME(), SYSDATETIME())');
         $q->execute([':code'=>$code, ':registered'=>$registered]);
     }
+    $q = $pdo->prepare('SELECT CONVERT(varchar(19), ModifiedAt, 120) FROM dbo.ProductImageRegistration WHERE ProductCode=:code');
+    $q->execute([':code'=>$code]);
+    $modified = $q->fetchColumn();
     $pdo->commit();
-    respond(200, ['success'=>true]);
+    respond(200, ['success'=>true, 'modified_at'=>jalaliDateTime($modified)]);
 } catch (Throwable $e) {
     if (isset($pdo) && $pdo->inTransaction()) $pdo->rollBack();
     error_log('Pictures image registration save failed: '.$e->getMessage());
