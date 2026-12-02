@@ -250,6 +250,7 @@ try {
     try {
         $codes = array_values(array_unique(array_filter(array_map(static fn(array $row): string => trim((string)($row['Number'] ?? '')), $products), static fn(string $value): bool => $value !== '')));
         $approvalMap = [];
+        $imageRegistrationMap = [];
         if ($codes) {
             $approvalPdo = ApprovalDatabase::connection();
             $marks = implode(',', array_fill(0, count($codes), '?'));
@@ -259,11 +260,19 @@ try {
                 $normalized = array_change_key_case($item, CASE_LOWER);
                 $approvalMap[(string)$normalized['productcode']] = $normalized;
             }
+            $imageQuery = $approvalPdo->prepare("SELECT ProductCode, IsRegistered FROM dbo.ProductImageRegistration WHERE ProductCode IN ({$marks})");
+            $imageQuery->execute($codes);
+            foreach ($imageQuery->fetchAll(PDO::FETCH_ASSOC) as $item) {
+                $normalized = array_change_key_case($item, CASE_LOWER);
+                $imageRegistrationMap[(string)$normalized['productcode']] = (int)$normalized['isregistered'];
+            }
         }
         foreach ($products as &$product) {
-            $item = $approvalMap[trim((string)($product['Number'] ?? ''))] ?? null;
+            $code = trim((string)($product['Number'] ?? ''));
+            $item = $approvalMap[$code] ?? null;
             $product['IsApproved'] = $item === null ? null : (int)$item['isapproved'];
             $product['ApprovalModifiedAt'] = $item['modifiedat'] ?? null;
+            $product['IsImageRegistered'] = $imageRegistrationMap[$code] ?? 0;
         }
         unset($product);
     } catch (Throwable $approvalException) {
@@ -373,6 +382,7 @@ function sortLink(string $column, string $label, string $currentSort, string $cu
                     <th>مسیر کامل</th>
                     <th>وضعیت ثبت</th>
                     <th>آخرین ثبت/ویرایش</th>
+                    <th>ثبت تصویر</th>
                 </tr></thead>
                 <tbody>
                 <?php if (!$products): ?><tr><td colspan="7" class="empty">رکوردی برای نمایش وجود ندارد.</td></tr><?php endif; ?>
@@ -408,6 +418,15 @@ function sortLink(string $column, string $label, string $currentSort, string $cu
                             </div>
                         </td>
                         <td class="approval-time" data-label="آخرین ثبت/ویرایش"><?= e(jalaliDateTime($product['ApprovalModifiedAt'] ?? null)) ?></td>
+                        <td data-label="ثبت تصویر">
+                            <?php $imageRegistered = (int)($product['IsImageRegistered'] ?? 0) === 1; ?>
+                            <div class="approval-control image-registration-control" data-code="<?= e($product['Number'] ?? '') ?>" data-original="<?= $imageRegistered ? '1' : '0' ?>">
+                                <button type="button" class="approval-switch <?= $imageRegistered ? 'is-approved' : 'is-pending' ?>" role="switch" aria-checked="<?= $imageRegistered ? 'true' : 'false' ?>" aria-label="وضعیت ثبت تصویر" <?= trim((string)($product['Number'] ?? '')) === '' ? 'disabled' : '' ?>>
+                                    <span class="approval-switch-knob"></span>
+                                </button>
+                                <span class="approval-switch-label"><?= $imageRegistered ? 'ثبت‌شده' : 'ثبت‌نشده' ?></span>
+                            </div>
+                        </td>
                     </tr>
                 <?php endforeach; ?>
                 </tbody>
