@@ -249,10 +249,10 @@ try {
 
     try {
         $codes = array_values(array_unique(array_filter(array_map(static fn(array $row): string => trim((string)($row['Number'] ?? '')), $products), static fn(string $value): bool => $value !== '')));
+        $approvalPdo = ApprovalDatabase::connection();
         $approvalMap = [];
         $imageRegistrationMap = [];
         if ($codes) {
-            $approvalPdo = ApprovalDatabase::connection();
             $marks = implode(',', array_fill(0, count($codes), '?'));
             $approvalQuery = $approvalPdo->prepare("SELECT ProductCode, IsApproved, ModifiedAt FROM dbo.ProductApproval WHERE ProductCode IN ({$marks})");
             $approvalQuery->execute($codes);
