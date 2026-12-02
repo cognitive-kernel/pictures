@@ -436,7 +436,7 @@ function sortLink(string $column, string $label, string $currentSort, string $cu
                         <td data-label="مسیر کامل"><?= e($product['ProductPath'] ?? '—') ?></td>
                         <td data-label="وضعیت ثبت">
                             <?php $approvalState = $product['IsApproved'] ?? null; $isRegistered = $approvalState !== null; $isApproved = $isRegistered && (int)$approvalState === 1; ?>
-                            <div class="approval-control" data-code="<?= e($product['Number'] ?? '') ?>" data-original="<?= !$isRegistered ? 'unregistered' : ($isApproved ? '1' : '0') ?>">
+                            <div class="approval-control" data-code="<?= e($product['Number'] ?? '') ?>" data-original="<?= $approvalState === null ? '0' : ($isApproved ? '1' : '0') ?>">
                                 <button type="button"
                                         class="approval-switch <?= $isApproved ? 'is-approved' : 'is-pending' ?>"
                                         role="switch"
@@ -445,7 +445,7 @@ function sortLink(string $column, string $label, string $currentSort, string $cu
                                         <?= $approvalError !== null || trim((string)($product['Number'] ?? '')) === '' ? 'disabled' : '' ?>>
                                     <span class="approval-switch-knob"></span>
                                 </button>
-                                <span class="approval-switch-label"><?= !$isRegistered ? 'ثبت‌نشده' : ($isApproved ? 'تأییدشده' : 'ردشده') ?></span>
+                                <span class="approval-switch-label"><?= e($product['ApprovalLabel'] ?? (!$isRegistered ? 'ثبت‌نشده' : ($isApproved ? 'تأییدشده' : 'ردشده'))) ?></span>
                             </div>
                         </td>
                         <td class="approval-time" data-label="آخرین ثبت/ویرایش"><?= e(jalaliDateTime($product['ApprovalModifiedAt'] ?? null)) ?></td>
@@ -455,7 +455,7 @@ function sortLink(string $column, string $label, string $currentSort, string $cu
                                 <button type="button" class="approval-switch <?= $imageRegistered ? 'is-approved' : 'is-pending' ?>" role="switch" aria-checked="<?= $imageRegistered ? 'true' : 'false' ?>" aria-label="وضعیت ثبت تصویر" <?= trim((string)($product['Number'] ?? '')) === '' ? 'disabled' : '' ?>>
                                     <span class="approval-switch-knob"></span>
                                 </button>
-                                <span class="approval-switch-label"><?= $imageRegistered ? 'ثبت‌شده' : 'ثبت‌نشده' ?></span>
+                                <span class="approval-switch-label"><?= e($product['ImageRegistrationLabel'] ?? ($imageRegistered ? 'ثبت‌شده' : 'ثبت‌نشده')) ?></span>
                             </div>
                         </td>
                         <td class="image-registration-time" data-label="زمان تغییر وضعیت تصویر"><?= e(jalaliDateTime($product['ImageRegistrationModifiedAt'] ?? null)) ?></td>
