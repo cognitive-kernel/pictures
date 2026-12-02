@@ -34,13 +34,10 @@ try {
         $q = $pdo->prepare('SELECT IsApproved, ModifiedAt FROM dbo.ProductApproval WHERE ProductCode=:code');
         $q->execute([':code'=>$code]);
         $approvalRow = $q->fetch(PDO::FETCH_ASSOC);
-        if ($approvalRow && (int)$approvalRow['IsApproved'] === 1) {
-            $approvalTime = strtotime((string)$approvalRow['ModifiedAt']);
-            $imageTime = strtotime((string)$modified);
-            if ($imageTime !== false && ($approvalTime === false || $imageTime > $approvalTime)) {
-                $off = $pdo->prepare('UPDATE dbo.ProductApproval SET IsApproved=0 WHERE ProductCode=:code');
-                $off->execute([':code'=>$code]);
-            }
+        if ($approvalRow) {
+            // This image-registration action is the newest event; preserve approval timestamp.
+            $off = $pdo->prepare('UPDATE dbo.ProductApproval SET IsApproved=0 WHERE ProductCode=:code');
+            $off->execute([':code'=>$code]);
         }
     }
     $pdo->commit();
