@@ -131,3 +131,49 @@
         }
     });
 })();
+
+
+/* Keep each user's gallery column preferences in this browser only. */
+(() => {
+    'use strict';
+    const storageKey = 'pictures.gallery.hiddenColumns.v1';
+    const controls = Array.from(document.querySelectorAll('[data-column-toggle]'));
+    const columns = Array.from(document.querySelectorAll('table thead [data-column], table tbody [data-column]'));
+    if (!controls.length || !columns.length) return;
+
+    let hiddenColumns = [];
+    try {
+        const saved = JSON.parse(window.localStorage.getItem(storageKey) || '[]');
+        if (Array.isArray(saved)) hiddenColumns = saved.filter((value) => typeof value === 'string');
+    } catch (_) {
+        hiddenColumns = [];
+    }
+
+    function applyVisibility() {
+        const hidden = new Set(hiddenColumns);
+        columns.forEach((cell) => {
+            cell.hidden = hidden.has(cell.dataset.column);
+        });
+        controls.forEach((control) => {
+            control.checked = !hidden.has(control.dataset.columnToggle);
+        });
+    }
+
+    controls.forEach((control) => {
+        control.addEventListener('change', () => {
+            const column = control.dataset.columnToggle;
+            const hidden = new Set(hiddenColumns);
+            if (control.checked) hidden.delete(column);
+            else hidden.add(column);
+            hiddenColumns = Array.from(hidden);
+            try {
+                window.localStorage.setItem(storageKey, JSON.stringify(hiddenColumns));
+            } catch (_) {
+                // The current page still reflects the choice when storage is unavailable.
+            }
+            applyVisibility();
+        });
+    });
+
+    applyVisibility();
+})();
