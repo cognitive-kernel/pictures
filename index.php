@@ -250,6 +250,7 @@ try {
     try {
         $codes = array_values(array_unique(array_filter(array_map(static fn(array $row): string => trim((string)($row['Number'] ?? '')), $products), static fn(string $value): bool => $value !== '')));
         $approvalMap = [];
+        $imageRegistrationMap = [];
         if ($codes) {
             $approvalPdo = ApprovalDatabase::connection();
             $marks = implode(',', array_fill(0, count($codes), '?'));
@@ -259,11 +260,21 @@ try {
                 $normalized = array_change_key_case($item, CASE_LOWER);
                 $approvalMap[(string)$normalized['productcode']] = $normalized;
             }
+            $imageQuery = $approvalPdo->prepare("SELECT ProductCode, IsRegistered, ModifiedAt FROM dbo.ProductImageRegistration WHERE ProductCode IN ({$marks})");
+            $imageQuery->execute($codes);
+            foreach ($imageQuery->fetchAll(PDO::FETCH_ASSOC) as $item) {
+                $normalized = array_change_key_case($item, CASE_LOWER);
+                $imageRegistrationMap[(string)$normalized['productcode']] = $normalized;
+            }
         }
         foreach ($products as &$product) {
-            $item = $approvalMap[trim((string)($product['Number'] ?? ''))] ?? null;
+            $code = trim((string)($product['Number'] ?? ''));
+            $item = $approvalMap[$code] ?? null;
             $product['IsApproved'] = $item === null ? null : (int)$item['isapproved'];
             $product['ApprovalModifiedAt'] = $item['modifiedat'] ?? null;
+            $imageRegistration = $imageRegistrationMap[$code] ?? null;
+            $product['IsImageRegistered'] = $imageRegistration === null ? 0 : (int)$imageRegistration['isregistered'];
+            $product['ImageRegistrationModifiedAt'] = $imageRegistration['modifiedat'] ?? null;
         }
         unset($product);
     } catch (Throwable $approvalException) {
@@ -373,9 +384,11 @@ function sortLink(string $column, string $label, string $currentSort, string $cu
                     <th>مسیر کامل</th>
                     <th>وضعیت ثبت</th>
                     <th>آخرین ثبت/ویرایش</th>
+                    <th>ثبت تصویر</th>
+                    <th>زمان تغییر وضعیت تصویر</th>
                 </tr></thead>
                 <tbody>
-                <?php if (!$products): ?><tr><td colspan="7" class="empty">رکوردی برای نمایش وجود ندارد.</td></tr><?php endif; ?>
+                <?php if (!$products): ?><tr><td colspan="9" class="empty">رکوردی برای نمایش وجود ندارد.</td></tr><?php endif; ?>
                 <?php foreach ($products as $product): ?>
                     <tr>
                         <td class="image-col" data-label="تصویر">
@@ -408,6 +421,16 @@ function sortLink(string $column, string $label, string $currentSort, string $cu
                             </div>
                         </td>
                         <td class="approval-time" data-label="آخرین ثبت/ویرایش"><?= e(jalaliDateTime($product['ApprovalModifiedAt'] ?? null)) ?></td>
+                        <td data-label="ثبت تصویر">
+                            <?php $imageRegistered = (int)($product['IsImageRegistered'] ?? 0) === 1; ?>
+                            <div class="approval-control image-registration-control" data-code="<?= e($product['Number'] ?? '') ?>" data-original="<?= $imageRegistered ? '1' : '0' ?>">
+                                <button type="button" class="approval-switch <?= $imageRegistered ? 'is-approved' : 'is-pending' ?>" role="switch" aria-checked="<?= $imageRegistered ? 'true' : 'false' ?>" aria-label="وضعیت ثبت تصویر" <?= trim((string)($product['Number'] ?? '')) === '' ? 'disabled' : '' ?>>
+                                    <span class="approval-switch-knob"></span>
+                                </button>
+                                <span class="approval-switch-label"><?= $imageRegistered ? 'ثبت‌شده' : 'ثبت‌نشده' ?></span>
+                            </div>
+                        </td>
+                        <td class="image-registration-time" data-label="زمان تغییر وضعیت تصویر"><?= e(jalaliDateTime($product['ImageRegistrationModifiedAt'] ?? null)) ?></td>
                     </tr>
                 <?php endforeach; ?>
                 </tbody>
