@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-use Pictures\\ApprovalDatabase;
+use Pictures\ApprovalDatabase;
 require_once __DIR__ . '/app/ApprovalDatabase.php';
 require_once __DIR__ . '/app/helpers.php';
 
