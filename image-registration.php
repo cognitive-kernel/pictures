@@ -28,6 +28,18 @@ try {
     $q = $pdo->prepare('SELECT CONVERT(varchar(19), ModifiedAt, 120) FROM dbo.ProductImageRegistration WHERE ProductCode=:code');
     $q->execute([':code'=>$code]);
     $modified = $q->fetchColumn();
+
+    // A newly registered image invalidates an older approval switch.
+    if ($registered === 1) {
+        $q = $pdo->prepare('SELECT IsApproved, ModifiedAt FROM dbo.ProductApproval WHERE ProductCode=:code');
+        $q->execute([':code'=>$code]);
+        $approvalRow = $q->fetch(PDO::FETCH_ASSOC);
+        if ($approvalRow) {
+            // This image-registration action is the newest event; preserve approval timestamp.
+            $off = $pdo->prepare('UPDATE dbo.ProductApproval SET IsApproved=0 WHERE ProductCode=:code');
+            $off->execute([':code'=>$code]);
+        }
+    }
     $pdo->commit();
     respond(200, ['success'=>true, 'modified_at'=>jalaliDateTime($modified)]);
 } catch (Throwable $e) {

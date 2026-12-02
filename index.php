@@ -249,10 +249,10 @@ try {
 
     try {
         $codes = array_values(array_unique(array_filter(array_map(static fn(array $row): string => trim((string)($row['Number'] ?? '')), $products), static fn(string $value): bool => $value !== '')));
+        $approvalPdo = ApprovalDatabase::connection();
         $approvalMap = [];
         $imageRegistrationMap = [];
         if ($codes) {
-            $approvalPdo = ApprovalDatabase::connection();
             $marks = implode(',', array_fill(0, count($codes), '?'));
             $approvalQuery = $approvalPdo->prepare("SELECT ProductCode, IsApproved, ModifiedAt FROM dbo.ProductApproval WHERE ProductCode IN ({$marks})");
             $approvalQuery->execute($codes);
@@ -267,14 +267,42 @@ try {
                 $imageRegistrationMap[(string)$normalized['productcode']] = $normalized;
             }
         }
+        $turnOffImage = $approvalPdo->prepare('UPDATE dbo.ProductImageRegistration SET IsRegistered=0 WHERE ProductCode=:code AND IsRegistered=1');
+        $turnOffApproval = $approvalPdo->prepare('UPDATE dbo.ProductApproval SET IsApproved=0 WHERE ProductCode=:code AND IsApproved=1');
         foreach ($products as &$product) {
             $code = trim((string)($product['Number'] ?? ''));
             $item = $approvalMap[$code] ?? null;
-            $product['IsApproved'] = $item === null ? null : (int)$item['isapproved'];
-            $product['ApprovalModifiedAt'] = $item['modifiedat'] ?? null;
             $imageRegistration = $imageRegistrationMap[$code] ?? null;
-            $product['IsImageRegistered'] = $imageRegistration === null ? 0 : (int)$imageRegistration['isregistered'];
-            $product['ImageRegistrationModifiedAt'] = $imageRegistration['modifiedat'] ?? null;
+            $approvalTime = $item['modifiedat'] ?? null;
+            $imageTime = $imageRegistration['modifiedat'] ?? null;
+            $approvalStamp = $approvalTime ? strtotime((string)$approvalTime) : false;
+            $imageStamp = $imageTime ? strtotime((string)$imageTime) : false;
+            $approvalIsNewer = $approvalStamp !== false && ($imageStamp === false || $approvalStamp > $imageStamp);
+            $imageIsNewer = $imageStamp !== false && ($approvalStamp === false || $imageStamp > $approvalStamp);
+
+            $approvalValue = $item === null ? null : (int)$item['isapproved'];
+            $imageValue = $imageRegistration === null ? 0 : (int)$imageRegistration['isregistered'];
+
+            // The newer manual action wins. Persist the older switch as OFF without
+            // changing its timestamp, so the original event ordering remains intact.
+            if ($approvalIsNewer && $imageValue === 1) {
+                $turnOffImage->execute([':code' => $code]);
+                $imageValue = 0;
+            } elseif ($imageIsNewer && $imageValue === 1 && $approvalValue === 1) {
+                $turnOffApproval->execute([':code' => $code]);
+                $approvalValue = 0;
+            }
+
+            $product['IsApproved'] = $approvalValue;
+            $product['ApprovalModifiedAt'] = $approvalTime;
+            $product['IsImageRegistered'] = $imageValue;
+            $product['ImageRegistrationModifiedAt'] = $imageTime;
+            $product['ApprovalLabel'] = ($imageIsNewer && $imageRegistration !== null && (int)$imageRegistration['isregistered'] === 1)
+                ? 'تصویر اضافه شد'
+                : ($item === null ? 'ثبت‌نشده' : ((int)$item['isapproved'] === 1 ? 'تأییدشده' : 'ردشده'));
+            $product['ImageRegistrationLabel'] = ($approvalIsNewer && $item !== null)
+                ? ((int)$item['isapproved'] === 1 ? 'تأییدشده' : 'تأییدنشده')
+                : ($imageValue === 1 ? 'ثبت‌شده' : 'ثبت‌نشده');
         }
         unset($product);
     } catch (Throwable $approvalException) {
@@ -408,7 +436,7 @@ function sortLink(string $column, string $label, string $currentSort, string $cu
                         <td data-label="مسیر کامل"><?= e($product['ProductPath'] ?? '—') ?></td>
                         <td data-label="وضعیت ثبت">
                             <?php $approvalState = $product['IsApproved'] ?? null; $isRegistered = $approvalState !== null; $isApproved = $isRegistered && (int)$approvalState === 1; ?>
-                            <div class="approval-control" data-code="<?= e($product['Number'] ?? '') ?>" data-original="<?= !$isRegistered ? 'unregistered' : ($isApproved ? '1' : '0') ?>">
+                            <div class="approval-control" data-code="<?= e($product['Number'] ?? '') ?>" data-original="<?= $approvalState === null ? '0' : ($isApproved ? '1' : '0') ?>">
                                 <button type="button"
                                         class="approval-switch <?= $isApproved ? 'is-approved' : 'is-pending' ?>"
                                         role="switch"
@@ -417,7 +445,7 @@ function sortLink(string $column, string $label, string $currentSort, string $cu
                                         <?= $approvalError !== null || trim((string)($product['Number'] ?? '')) === '' ? 'disabled' : '' ?>>
                                     <span class="approval-switch-knob"></span>
                                 </button>
-                                <span class="approval-switch-label"><?= !$isRegistered ? 'ثبت‌نشده' : ($isApproved ? 'تأییدشده' : 'ردشده') ?></span>
+                                <span class="approval-switch-label"><?= e($product['ApprovalLabel'] ?? (!$isRegistered ? 'ثبت‌نشده' : ($isApproved ? 'تأییدشده' : 'ردشده'))) ?></span>
                             </div>
                         </td>
                         <td class="approval-time" data-label="آخرین ثبت/ویرایش"><?= e(jalaliDateTime($product['ApprovalModifiedAt'] ?? null)) ?></td>
@@ -427,7 +455,7 @@ function sortLink(string $column, string $label, string $currentSort, string $cu
                                 <button type="button" class="approval-switch <?= $imageRegistered ? 'is-approved' : 'is-pending' ?>" role="switch" aria-checked="<?= $imageRegistered ? 'true' : 'false' ?>" aria-label="وضعیت ثبت تصویر" <?= trim((string)($product['Number'] ?? '')) === '' ? 'disabled' : '' ?>>
                                     <span class="approval-switch-knob"></span>
                                 </button>
-                                <span class="approval-switch-label"><?= $imageRegistered ? 'ثبت‌شده' : 'ثبت‌نشده' ?></span>
+                                <span class="approval-switch-label"><?= e($product['ImageRegistrationLabel'] ?? ($imageRegistered ? 'ثبت‌شده' : 'ثبت‌نشده')) ?></span>
                             </div>
                         </td>
                         <td class="image-registration-time" data-label="زمان تغییر وضعیت تصویر"><?= e(jalaliDateTime($product['ImageRegistrationModifiedAt'] ?? null)) ?></td>
