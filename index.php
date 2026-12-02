@@ -388,7 +388,7 @@ function sortLink(string $column, string $label, string $currentSort, string $cu
                     <th>زمان تغییر وضعیت تصویر</th>
                 </tr></thead>
                 <tbody>
-                <?php if (!$products): ?><tr><td colspan="8" class="empty">رکوردی برای نمایش وجود ندارد.</td></tr><?php endif; ?>
+                <?php if (!$products): ?><tr><td colspan="9" class="empty">رکوردی برای نمایش وجود ندارد.</td></tr><?php endif; ?>
                 <?php foreach ($products as $product): ?>
                     <tr>
                         <td class="image-col" data-label="تصویر">
