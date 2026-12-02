@@ -116,6 +116,8 @@
             toggle.setAttribute('aria-checked', nextValue === '1' ? 'true' : 'false');
             const label = control.querySelector('.approval-switch-label');
             if (label) label.textContent = nextValue === '1' ? 'ثبت‌شده' : 'ثبت‌نشده';
+            const timeCell = control.closest('tr')?.querySelector('.image-registration-time');
+            if (timeCell) timeCell.textContent = result.modified_at || '—';
         } catch (error) {
             window.alert(error.message || 'خطا در ذخیره وضعیت ثبت تصویر.');
         } finally {
