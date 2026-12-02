@@ -44,69 +44,90 @@
 (() => {
     'use strict';
 
-    document.addEventListener('click', async (event) => {
-        const toggle = event.target.closest('.approval-control:not(.image-registration-control) .approval-switch');
-        if (!toggle || toggle.disabled) return;
-        const control = toggle.closest('.approval-control');
-        if (!control || control.classList.contains('is-saving')) return;
+    function updateControl(control, state) {
+        if (!control || !state) return;
 
-        const previousValue = control.dataset.original === '1' ? '1' : '0';
-        const nextValue = previousValue === '1' ? '0' : '1';
-        control.classList.add('is-saving');
-        toggle.disabled = true;
+        const toggle = control.querySelector('.approval-switch');
+        const label = control.querySelector('.approval-switch-label');
+        if (!toggle) return;
 
-        try {
-            const response = await fetch('approval.php', {
-                method: 'POST',
-                headers: {'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8'},
-                body: new URLSearchParams({
-                    code: control.dataset.code || '',
-                    approved: nextValue,
-                    csrf: window.PICTURES_APPROVAL_CSRF || ''
-                })
-            });
-            const result = await response.json();
-            if (!response.ok || !result.success) throw new Error(result.message || 'ذخیره وضعیت ناموفق بود.');
-            window.location.reload();
-        } catch (error) {
-            window.alert(error.message || 'خطا در ذخیره وضعیت تأیید.');
-            control.classList.remove('is-saving');
-            toggle.disabled = false;
+        const isOn = Number(state.value) === 1;
+        control.dataset.original = isOn ? '1' : '0';
+        toggle.classList.toggle('is-approved', isOn);
+        toggle.classList.toggle('is-pending', !isOn);
+        toggle.setAttribute('aria-checked', isOn ? 'true' : 'false');
+        if (label) label.textContent = state.label || '';
+    }
+
+    function updateRow(row, result) {
+        updateControl(
+            row.querySelector('.approval-control:not(.image-registration-control)'),
+            result.approval
+        );
+        updateControl(
+            row.querySelector('.image-registration-control'),
+            result.image_registration
+        );
+
+        const approvalTime = row.querySelector('.approval-time');
+        const imageTime = row.querySelector('.image-registration-time');
+        if (approvalTime && result.approval) {
+            approvalTime.textContent = result.approval.modified_at || 'ثبت نشده';
         }
-    });
-})();
-
-(() => {
-    'use strict';
+        if (imageTime && result.image_registration) {
+            imageTime.textContent = result.image_registration.modified_at || 'ثبت نشده';
+        }
+    }
 
     document.addEventListener('click', async (event) => {
-        const toggle = event.target.closest('.image-registration-control .approval-switch');
+        const imageToggle = event.target.closest('.image-registration-control .approval-switch');
+        const approvalToggle = event.target.closest('.approval-control:not(.image-registration-control) .approval-switch');
+        const toggle = imageToggle || approvalToggle;
         if (!toggle || toggle.disabled) return;
-        const control = toggle.closest('.image-registration-control');
-        if (!control || control.classList.contains('is-saving')) return;
 
+        const control = toggle.closest('.approval-control');
+        const row = control?.closest('tr');
+        if (!control || !row || control.classList.contains('is-saving')) return;
+
+        const isImageRegistration = Boolean(imageToggle);
         const previousValue = control.dataset.original === '1' ? '1' : '0';
         const nextValue = previousValue === '1' ? '0' : '1';
-        control.classList.add('is-saving');
-        toggle.disabled = true;
+        const controls = Array.from(row.querySelectorAll('.approval-control'));
+        const previousDisabledStates = controls.map((item) => {
+            const itemToggle = item.querySelector('.approval-switch');
+            return itemToggle ? itemToggle.disabled : true;
+        });
+
+        controls.forEach((item) => {
+            item.classList.add('is-saving');
+            const itemToggle = item.querySelector('.approval-switch');
+            if (itemToggle) itemToggle.disabled = true;
+        });
 
         try {
-            const response = await fetch('image-registration.php', {
+            const response = await fetch(isImageRegistration ? 'image-registration.php' : 'approval.php', {
                 method: 'POST',
                 headers: {'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8'},
                 body: new URLSearchParams({
                     code: control.dataset.code || '',
-                    registered: nextValue,
+                    [isImageRegistration ? 'registered' : 'approved']: nextValue,
                     csrf: window.PICTURES_APPROVAL_CSRF || ''
                 })
             });
             const result = await response.json();
-            if (!response.ok || !result.success) throw new Error(result.message || 'ذخیره وضعیت ثبت تصویر ناموفق بود.');
-            window.location.reload();
+            if (!response.ok || !result.success) {
+                throw new Error(result.message || 'ذخیره وضعیت ناموفق بود.');
+            }
+
+            updateRow(row, result);
         } catch (error) {
-            window.alert(error.message || 'خطا در ذخیره وضعیت ثبت تصویر.');
-            control.classList.remove('is-saving');
-            toggle.disabled = false;
+            window.alert(error.message || 'خطا در ذخیره وضعیت.');
+        } finally {
+            controls.forEach((item, index) => {
+                item.classList.remove('is-saving');
+                const itemToggle = item.querySelector('.approval-switch');
+                if (itemToggle) itemToggle.disabled = previousDisabledStates[index];
+            });
         }
     });
 })();
