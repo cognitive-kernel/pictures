@@ -384,7 +384,7 @@ function sortLink(string $column, string $label, string $currentSort, string $cu
     <meta name="color-scheme" content="light">
     <title>گالری تصاویر کالاها</title>
     <link rel="stylesheet" href="assets/app.css?v=20261125-mobile-cards-2">
-    <script src="assets/app.js" defer></script>
+    <script src="assets/app.js?v=20261202-ajax-toggle-1" defer></script>
 </head>
 <body>
 <script>window.PICTURES_APPROVAL_CSRF = <?= json_encode($_SESSION['approval_csrf'], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;</script>
