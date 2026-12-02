@@ -383,8 +383,8 @@ function sortLink(string $column, string $label, string $currentSort, string $cu
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="color-scheme" content="light">
     <title>گالری تصاویر کالاها</title>
-    <link rel="stylesheet" href="assets/app.css?v=20261125-mobile-cards-2">
-    <script src="assets/app.js?v=20261202-ajax-toggle-1" defer></script>
+    <link rel="stylesheet" href="assets/app.css?v=20261202-column-visibility-1">
+    <script src="assets/app.js?v=20261202-column-visibility-1" defer></script>
 </head>
 <body>
 <script>window.PICTURES_APPROVAL_CSRF = <?= json_encode($_SESSION['approval_csrf'], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;</script>
@@ -447,6 +447,15 @@ function sortLink(string $column, string $label, string $currentSort, string $cu
                 <a class="report-link" href="index.php">پاک کردن</a>
             </div>
         </form>
+        <section class="column-visibility" aria-label="تنظیم نمایش ستون‌ها">
+            <span class="column-visibility-title">نمایش ستون‌ها:</span>
+            <label><input type="checkbox" data-column-toggle="warehouse" checked> محل انبار</label>
+            <label><input type="checkbox" data-column-toggle="path" checked> مسیر کامل</label>
+            <label><input type="checkbox" data-column-toggle="approval" checked> وضعیت ثبت</label>
+            <label><input type="checkbox" data-column-toggle="approval-time" checked> آخرین ثبت/ویرایش</label>
+            <label><input type="checkbox" data-column-toggle="image-registration" checked> ثبت تصویر</label>
+            <label><input type="checkbox" data-column-toggle="image-time" checked> زمان تغییر وضعیت تصویر</label>
+        </section>
         <?php if ($approvalError !== null): ?><section class="notice error" role="alert"><p><?= e($approvalError) ?></p></section><?php endif; ?>
         <section class="toolbar" aria-label="اطلاعات فهرست">
             <p>نمایش <?= e(number_format(count($products))) ?> کالا از <?= e(number_format($total)) ?> نتیجه</p>
@@ -458,12 +467,12 @@ function sortLink(string $column, string $label, string $currentSort, string $cu
                     <th class="image-col">تصویر</th>
                     <th><?= sortLink('number', 'شماره کالا', $sort, $direction) ?></th>
                     <th><?= sortLink('name', 'نام کالا', $sort, $direction) ?></th>
-                    <th>محل انبار</th>
-                    <th>مسیر کامل</th>
-                    <th>وضعیت ثبت</th>
-                    <th>آخرین ثبت/ویرایش</th>
-                    <th>ثبت تصویر</th>
-                    <th>زمان تغییر وضعیت تصویر</th>
+                    <th data-column="warehouse">محل انبار</th>
+                    <th data-column="path">مسیر کامل</th>
+                    <th data-column="approval">وضعیت ثبت</th>
+                    <th data-column="approval-time">آخرین ثبت/ویرایش</th>
+                    <th data-column="image-registration">ثبت تصویر</th>
+                    <th data-column="image-time">زمان تغییر وضعیت تصویر</th>
                 </tr></thead>
                 <tbody>
                 <?php if (!$products): ?><tr><td colspan="9" class="empty">رکوردی برای نمایش وجود ندارد.</td></tr><?php endif; ?>
@@ -482,9 +491,9 @@ function sortLink(string $column, string $label, string $currentSort, string $cu
                         </td>
                         <td class="product-number" data-label="شماره کالا"><?= e($product['Number'] ?? '—') ?></td>
                         <td data-label="نام کالا"><?= e($product['Name'] ?? '—') ?></td>
-                        <td data-label="محل انبار"><?= e($product['WarehouseLocation'] ?? '—') ?></td>
-                        <td data-label="مسیر کامل"><?= e($product['ProductPath'] ?? '—') ?></td>
-                        <td data-label="وضعیت ثبت">
+                        <td data-column="warehouse" data-label="محل انبار"><?= e($product['WarehouseLocation'] ?? '—') ?></td>
+                        <td data-column="path" data-label="مسیر کامل"><?= e($product['ProductPath'] ?? '—') ?></td>
+                        <td data-column="approval" data-label="وضعیت ثبت">
                             <?php $approvalState = $product['IsApproved'] ?? null; $isRegistered = $approvalState !== null; $isApproved = $isRegistered && (int)$approvalState === 1; ?>
                             <div class="approval-control" data-code="<?= e($product['Number'] ?? '') ?>" data-original="<?= $approvalState === null ? '0' : ($isApproved ? '1' : '0') ?>">
                                 <button type="button"
@@ -498,8 +507,8 @@ function sortLink(string $column, string $label, string $currentSort, string $cu
                                 <span class="approval-switch-label"><?= e($product['ApprovalLabel'] ?? (!$isRegistered ? 'ثبت‌نشده' : ($isApproved ? 'تأییدشده' : 'ردشده'))) ?></span>
                             </div>
                         </td>
-                        <td class="approval-time" data-label="آخرین ثبت/ویرایش"><?= e(jalaliDateTime($product['ApprovalModifiedAt'] ?? null)) ?></td>
-                        <td data-label="ثبت تصویر">
+                        <td class="approval-time" data-column="approval-time" data-label="آخرین ثبت/ویرایش"><?= e(jalaliDateTime($product['ApprovalModifiedAt'] ?? null)) ?></td>
+                        <td data-column="image-registration" data-label="ثبت تصویر">
                             <?php $imageRegistered = (int)($product['IsImageRegistered'] ?? 0) === 1; ?>
                             <div class="approval-control image-registration-control" data-code="<?= e($product['Number'] ?? '') ?>" data-original="<?= $imageRegistered ? '1' : '0' ?>">
                                 <button type="button" class="approval-switch <?= $imageRegistered ? 'is-approved' : 'is-pending' ?>" role="switch" aria-checked="<?= $imageRegistered ? 'true' : 'false' ?>" aria-label="وضعیت ثبت تصویر" <?= trim((string)($product['Number'] ?? '')) === '' ? 'disabled' : '' ?>>
@@ -508,7 +517,7 @@ function sortLink(string $column, string $label, string $currentSort, string $cu
                                 <span class="approval-switch-label"><?= e($product['ImageRegistrationLabel'] ?? ($imageRegistered ? 'ثبت‌شده' : 'ثبت‌نشده')) ?></span>
                             </div>
                         </td>
-                        <td class="image-registration-time" data-label="زمان تغییر وضعیت تصویر"><?= e(jalaliDateTime($product['ImageRegistrationModifiedAt'] ?? null)) ?></td>
+                        <td class="image-registration-time" data-column="image-time" data-label="زمان تغییر وضعیت تصویر"><?= e(jalaliDateTime($product['ImageRegistrationModifiedAt'] ?? null)) ?></td>
                     </tr>
                 <?php endforeach; ?>
                 </tbody>
