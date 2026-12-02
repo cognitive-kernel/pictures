@@ -260,11 +260,11 @@ try {
                 $normalized = array_change_key_case($item, CASE_LOWER);
                 $approvalMap[(string)$normalized['productcode']] = $normalized;
             }
-            $imageQuery = $approvalPdo->prepare("SELECT ProductCode, IsRegistered FROM dbo.ProductImageRegistration WHERE ProductCode IN ({$marks})");
+            $imageQuery = $approvalPdo->prepare("SELECT ProductCode, IsRegistered, ModifiedAt FROM dbo.ProductImageRegistration WHERE ProductCode IN ({$marks})");
             $imageQuery->execute($codes);
             foreach ($imageQuery->fetchAll(PDO::FETCH_ASSOC) as $item) {
                 $normalized = array_change_key_case($item, CASE_LOWER);
-                $imageRegistrationMap[(string)$normalized['productcode']] = (int)$normalized['isregistered'];
+                $imageRegistrationMap[(string)$normalized['productcode']] = $normalized;
             }
         }
         foreach ($products as &$product) {
@@ -272,7 +272,9 @@ try {
             $item = $approvalMap[$code] ?? null;
             $product['IsApproved'] = $item === null ? null : (int)$item['isapproved'];
             $product['ApprovalModifiedAt'] = $item['modifiedat'] ?? null;
-            $product['IsImageRegistered'] = $imageRegistrationMap[$code] ?? 0;
+            $imageRegistration = $imageRegistrationMap[$code] ?? null;
+            $product['IsImageRegistered'] = $imageRegistration === null ? 0 : (int)$imageRegistration['isregistered'];
+            $product['ImageRegistrationModifiedAt'] = $imageRegistration['modifiedat'] ?? null;
         }
         unset($product);
     } catch (Throwable $approvalException) {
@@ -383,9 +385,10 @@ function sortLink(string $column, string $label, string $currentSort, string $cu
                     <th>وضعیت ثبت</th>
                     <th>آخرین ثبت/ویرایش</th>
                     <th>ثبت تصویر</th>
+                    <th>زمان تغییر وضعیت تصویر</th>
                 </tr></thead>
                 <tbody>
-                <?php if (!$products): ?><tr><td colspan="7" class="empty">رکوردی برای نمایش وجود ندارد.</td></tr><?php endif; ?>
+                <?php if (!$products): ?><tr><td colspan="8" class="empty">رکوردی برای نمایش وجود ندارد.</td></tr><?php endif; ?>
                 <?php foreach ($products as $product): ?>
                     <tr>
                         <td class="image-col" data-label="تصویر">
@@ -427,6 +430,7 @@ function sortLink(string $column, string $label, string $currentSort, string $cu
                                 <span class="approval-switch-label"><?= $imageRegistered ? 'ثبت‌شده' : 'ثبت‌نشده' ?></span>
                             </div>
                         </td>
+                        <td class="image-registration-time" data-label="زمان تغییر وضعیت تصویر"><?= e(jalaliDateTime($product['ImageRegistrationModifiedAt'] ?? null)) ?></td>
                     </tr>
                 <?php endforeach; ?>
                 </tbody>
