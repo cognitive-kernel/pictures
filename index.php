@@ -383,8 +383,8 @@ function sortLink(string $column, string $label, string $currentSort, string $cu
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="color-scheme" content="light">
     <title>گالری تصاویر کالاها</title>
-    <link rel="stylesheet" href="assets/app.css?v=20261202-column-visibility-1">
-    <script src="assets/app.js?v=20261202-column-visibility-1" defer></script>
+    <link rel="stylesheet" href="assets/app.css?v=20261202-column-visibility-sort-2">
+    <script src="assets/app.js?v=20261202-column-visibility-sort-2" defer></script>
 </head>
 <body>
 <script>window.PICTURES_APPROVAL_CSRF = <?= json_encode($_SESSION['approval_csrf'], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;</script>

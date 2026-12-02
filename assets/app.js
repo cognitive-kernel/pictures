@@ -177,3 +177,51 @@
 
     applyVisibility();
 })();
+
+
+/* Keep each user's gallery sort preference in this browser only. */
+(() => {
+    'use strict';
+    const storageKey = 'pictures.gallery.sort.v1';
+    const allowedSorts = new Set(['number', 'name']);
+
+    function readPreference() {
+        try {
+            const saved = JSON.parse(window.localStorage.getItem(storageKey) || 'null');
+            if (saved && allowedSorts.has(saved.sort) && (saved.direction === 'asc' || saved.direction === 'desc')) {
+                return saved;
+            }
+        } catch (_) {
+            // Sorting from the current URL remains available when storage is disabled.
+        }
+        return null;
+    }
+
+    function savePreference(sort, direction) {
+        if (!allowedSorts.has(sort) || (direction !== 'asc' && direction !== 'desc')) return;
+        try {
+            window.localStorage.setItem(storageKey, JSON.stringify({sort, direction}));
+        } catch (_) {
+            // The clicked sort link still works for the current navigation.
+        }
+    }
+
+    document.addEventListener('click', (event) => {
+        const link = event.target.closest('a.sort-link');
+        if (!link) return;
+        const target = new URL(link.href, window.location.href);
+        savePreference(target.searchParams.get('sort'), target.searchParams.get('dir'));
+    });
+
+    const preference = readPreference();
+    if (!preference) return;
+
+    const currentUrl = new URL(window.location.href);
+    if (currentUrl.pathname === new URL('index.php', window.location.href).pathname &&
+        (currentUrl.searchParams.get('sort') !== preference.sort ||
+         currentUrl.searchParams.get('dir') !== preference.direction)) {
+        currentUrl.searchParams.set('sort', preference.sort);
+        currentUrl.searchParams.set('dir', preference.direction);
+        window.location.replace(currentUrl.toString());
+    }
+})();
